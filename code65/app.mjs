@@ -73,7 +73,7 @@ function validGameNumber(value){return Number.isInteger(Number(value))&&Number(v
 function gameNumber(value){return validGameNumber(value)?Number(value):1;}
 function nextGameNumber(){if(game.practice)return String(gameNumber(game.number));return String(Math.min(999,gameNumber(game.number)+(game.prepared||game.announced?1:0)));}
 const restored=savedRead(KEY);
-if(validGame(restored)) game={number:gameNumber(restored.number),practice:restored.practice===true,welcomeDone:restored.welcomeDone===true,lastCallComplete:restored.lastCallComplete===true,lastCallFinishedAt:restored.lastCallFinishedAt,called:restored.called,tie:restoreTie(restored.tie,restored.called),announced:restored.announced===true,goal:getGoal(restored.goal)?.id||null,goalLocked:!!restored.goalLocked&&!!getGoal(restored.goal),prepared:restored.prepared!==undefined?restored.prepared===true:restored.called.length>0,introId:restored.introId==='blackout-keep'?'blackout':ROUND_INTROS[restored.introId]?restored.introId:null,cardMode:'clear',program:activeProgram(restored.program),testCards:restored.testCards===true,testCardCount:restored.testCardCount===DESK_PRACTICE_CARD_COUNT?DESK_PRACTICE_CARD_COUNT:undefined,payoutEndsAt:restored.payoutEndsAt,winnerAt:restored.winnerAt,winnerCard:restoreWinnerCard(restored),presenterDone:Array.isArray(restored.presenterDone)?restored.presenterDone.filter(x=>['takeover','return','finale','closing'].includes(x)):[],patterDone:Array.isArray(restored.patterDone)?restored.patterDone.filter(n=>FIRST_TIME_PATTER.has(n)):[]};
+if(validGame(restored)) game={number:gameNumber(restored.number),practice:restored.practice===true,welcomeDone:restored.welcomeDone===true,lastCallComplete:restored.lastCallComplete===true,lastCallFinishedAt:restored.lastCallFinishedAt,called:restored.called,tie:restoreTie(restored.tie,restored.called),announced:restored.announced===true,goal:getGoal(restored.goal)?.id||null,goalLocked:!!restored.goalLocked&&!!getGoal(restored.goal),prepared:restored.prepared!==undefined?restored.prepared===true:restored.called.length>0,introId:restored.introId==='blackout-keep'?'blackout':ROUND_INTROS[restored.introId]?restored.introId:null,cardMode:'clear',program:activeProgram(restored.program),testCards:restored.testCards===true,testCardCount:restored.testCardCount===DESK_PRACTICE_CARD_COUNT?DESK_PRACTICE_CARD_COUNT:undefined,payoutEndsAt:restored.payoutEndsAt,payoutHeldMs:Number.isFinite(restored.payoutHeldMs)?restored.payoutHeldMs:null,winnerAt:restored.winnerAt,winnerCard:restoreWinnerCard(restored),presenterDone:Array.isArray(restored.presenterDone)?restored.presenterDone.filter(x=>['takeover','return','finale','closing'].includes(x)):[],patterDone:Array.isArray(restored.patterDone)?restored.patterDone.filter(n=>FIRST_TIME_PATTER.has(n)):[]};
 setupOpen=!!game.announced||!game.prepared||game.program?.index===-1;draftGoal=game.introId?game.goal:null;draftMode=game.introId?game.cardMode:'clear';draftNumber=game.introId?String(game.number):nextGameNumber();loadProgramDraft();
 if(game.called.length)phase='Paused — saved game restored';
 const prefs=savedRead(SET);if(prefs) settings={...settings,...prefs};
@@ -154,9 +154,11 @@ function renderPayoutBreak(){
   if(visible&&!payoutVisible&&!projection){$('payoutBreak').focus({preventScroll:true});window.scrollTo(0,0);}
   payoutVisible=visible;
   if(!visible)return;
-  const seconds=Math.max(0,Math.ceil((game.payoutEndsAt-Date.now())/1000));
+  // While the automatic start is held, show the frozen time left.
+  const held=Number.isFinite(game.payoutHeldMs);
+  const seconds=Math.max(0,Math.ceil((held?game.payoutHeldMs:game.payoutEndsAt-Date.now())/1000));
   const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-  const status=autoAdvanceArmed?(seconds?'Next game starts automatically after payout':'Starting the next game…'):'Automatic start held — resume when ready';
+  const status=autoAdvanceArmed?(seconds?'Next game starts automatically after payout':'Starting the next game…'):(held?'Automatic start held · clock paused — resume when ready':'Automatic start held — resume when ready');
   if($('payoutBreakStatus').textContent!==status)$('payoutBreakStatus').textContent=status;
   if($('payoutBreakTime').textContent!==time)$('payoutBreakTime').textContent=time;
   $('endPayoutBreak').disabled=!owner||busy&&!presenters.active;
@@ -295,6 +297,7 @@ for(let r=0;r<5;r++){
 }
 function cancelWork(){openingTransition=false;marqueeMusic?.stop();opening.cancel();presenters.cancel();stopClaimCheck();drawScene=null;cageSound.stop();epoch++;pairActive=false;pauseRequested=false;ash.stop();winnerSound.stop();for(const t of timers)clearTimeout(t);timers.clear();due=0;busy=false;}
 function pause(message='Paused — ready when you are'){
+  if(autoAdvanceArmed)holdBreakClock();
   running=false;autoAdvanceArmed=false;cancelWork();setPhase(message);render();publish();wake?.release().catch(()=>{});wake=null;
 }
 function requestPause(){
@@ -843,7 +846,7 @@ $('announceWinner').onclick=async()=>{
   const program=activeProgram(game.program);
   const nextRound=nextProgramRound(game);
   const finale=!game.practice&&game.goal==='blackout'&&(program?!nextRound:game.number===PROGRAM_LENGTH);
-  game.payoutEndsAt=!game.practice&&program&&nextRound?Date.now()+PAYOUT_BREAK_MS:null;
+  game.payoutEndsAt=!game.practice&&program&&nextRound?Date.now()+PAYOUT_BREAK_MS:null;game.payoutHeldMs=null;
   // Save the verified winning card so a caller reload keeps it on the public screen.
   game.winnerCard=announcedWinnerCard({game,cardReveal,registeredCard});
   if(!persist()){game.announced=false;game.payoutEndsAt=null;game.winnerCard=null;renderStatus();return;}
@@ -895,9 +898,9 @@ async function advanceAfterPayout(early=false){
   if(presenters.active){presenters.cancel();busy=false;}
   autoAdvanceBusy=true;autoAdvanceArmed=false;
   try{
-    const previous=game.payoutEndsAt;
-    game.payoutEndsAt=null;
-    if(!persist()){game.payoutEndsAt=previous;renderStatus();return;}
+    const previous=game.payoutEndsAt,previousHeld=game.payoutHeldMs;
+    game.payoutEndsAt=null;game.payoutHeldMs=null;
+    if(!persist()){game.payoutEndsAt=previous;game.payoutHeldMs=previousHeld;renderStatus();return;}
     announcement=null;showAnnouncement(null);
     setupOpen=true;loadProgramDraft();render();publish();
     await prepareNextGame({autoStart:true});
@@ -907,8 +910,12 @@ $('endPayoutBreak').onclick=()=>{
   if($('endPayoutBreak').disabled||$('payoutBreak').hidden)return;
   advanceAfterPayout(true);
 };
+// While the automatic start is held, the break clock stands still; Resume continues from the time left.
+function holdBreakClock(){if(game.announced&&Number.isFinite(game.payoutEndsAt)&&!Number.isFinite(game.payoutHeldMs)){game.payoutHeldMs=Math.max(0,game.payoutEndsAt-Date.now());persist();}}
+function resumeBreakClock(){if(Number.isFinite(game.payoutHeldMs)){game.payoutEndsAt=Date.now()+game.payoutHeldMs;game.payoutHeldMs=null;persist();}}
 $('holdPayoutBreak').onclick=()=>{
   if($('holdPayoutBreak').disabled||$('payoutBreak').hidden)return;
+  if(autoAdvanceArmed)holdBreakClock();else resumeBreakClock();
   autoAdvanceArmed=!autoAdvanceArmed;
   if(autoAdvanceArmed)keepAwake();
   renderStatus();publish();

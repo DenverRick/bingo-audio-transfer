@@ -1,0 +1,18 @@
+smalldiamond|Next game: Small Diamond. Clear your cards. Mark the four squares touching the free center: above, below, left, and right.
+superhighway|Next game: Superhighway. Clear your cards. Complete any two full rows across, or any two full columns down.
+doublepostage|Next game: Double Postage Stamp. Clear your cards. Complete a two by two block in any two corners.
+smallkite|Next game: Small Kite. Clear your cards. Complete a two by two block in one corner, plus the diagonal tail through the center to the far corner.
+largediamond|Next game: Large Diamond. Clear your cards. Mark the middle of each outside edge and the four squares that join them into a diamond.
+arrow|Next game: Arrow. Clear your cards. Complete the diagonal from the bottom left to the top right, plus N1 and O2 for the arrowhead.
+pyramid|Next game: Pyramid. Clear your cards. Mark N1 at the peak, I2, N2, and G2 below it, and all of the bottom row.
+checkmark|Next game: Checkmark. Clear your cards. Mark B3, I4, N5, G4, O3, and O2.
+checkmark7|Next game: Tall Checkmark. Clear your cards. Mark B3, I4, N5, G4, O3, O2, and O1.
+candlestick|Next game: Candlestick. Clear your cards. Complete the N column, plus I5 and G5 for the base.
+number7|Next game: Number seven. Clear your cards. Complete the top row and the diagonal from the top right down to the bottom left.
+number4|Next game: Number four. Clear your cards. Mark B1, B2, and B3, the middle row, and the O column.
+h|Next game: Letter H. Clear your cards. Complete the B column, the O column, and the middle row.
+u|Next game: Letter U. Clear your cards. Complete the B column, the O column, and the bottom row.
+z|Next game: Letter Z. Clear your cards. Complete the top row, the bottom row, and the diagonal from the top right to the bottom left.
+m|Next game: Letter M. Clear your cards. Complete the B and O columns, plus I2, the free center, and G2.
+w|Next game: Letter W. Clear your cards. Complete the B and O columns, plus I4, the free center, and G4.
+e|Next game: Letter E. Clear your cards. Complete the B column, plus the top, middle, and bottom rows.
